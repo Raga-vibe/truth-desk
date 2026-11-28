@@ -6,21 +6,26 @@ import { processNote } from "./verdict.js";
 
 const CSS = `
 *{box-sizing:border-box}
-body{margin:0;background:#0B1220;color:#E5E7EB;font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.6}
-a{color:#38BDF8;overflow-wrap:anywhere}
-.wrap{max-width:720px;margin:0 auto;padding:32px 20px 64px}
-h1{font-size:24px;margin:0 0 4px}
-h2{font-size:16px;margin:0 0 6px}
-p{margin:6px 0;color:#D1D5DB}
-.small{color:#9CA3AF;font-size:13px}
-.sub{color:#9CA3AF;margin:0 0 24px}
-.card{border:1px solid #1F2937;border-radius:8px;padding:16px;margin:0 0 16px}
-.fail{color:#F87171}
-button{background:#38BDF8;color:#082F49;border:0;border-radius:8px;padding:10px 16px;min-height:44px;font-weight:600;cursor:pointer}
-input,textarea{width:100%;background:#0B1220;color:#E5E7EB;border:1px solid #374151;border-radius:8px;padding:10px 12px;font:inherit;margin:6px 0 12px}
-label{font-size:13px;color:#9CA3AF}
-blockquote{margin:10px 0;padding:10px 14px;border-left:3px solid #38BDF8;color:#D1D5DB;overflow-wrap:anywhere}
-@media (max-width:480px){.wrap{padding:24px 16px 48px}}
+body{margin:0;background:#FFFFFF;color:#1D1D1F;font-family:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;line-height:1.6;font-size:16px;-webkit-font-smoothing:antialiased}
+a{color:#0071E3;text-decoration:none;overflow-wrap:anywhere}
+a:hover{text-decoration:underline}
+.wrap{max-width:720px;margin:0 auto;padding:48px 20px 64px}
+h1{font-size:32px;line-height:1.2;letter-spacing:-0.02em;font-weight:700;margin:0 0 8px}
+h2{font-size:17px;line-height:1.35;font-weight:600;margin:0 0 8px}
+p{margin:8px 0;color:#1D1D1F}
+.small{color:#6E6E73;font-size:13px;line-height:1.5}
+.sub{color:#6E6E73;margin:0 0 32px;font-size:17px}
+.card{border:1px solid #E5E5EA;border-radius:16px;padding:24px;margin:0 0 16px;background:#FFFFFF}
+.fail{color:#D70015}
+button{background:#0071E3;color:#FFFFFF;border:0;border-radius:12px;padding:0 20px;min-height:48px;font-size:16px;font-weight:600;cursor:pointer;transition:opacity 150ms ease}
+button:hover{opacity:0.9}
+button:focus-visible{outline:2px solid #0071E3;outline-offset:2px}
+input,textarea{width:100%;background:#F5F5F7;color:#1D1D1F;border:1px solid #D2D2D7;border-radius:12px;padding:12px 14px;font:inherit;margin:6px 0 16px}
+input:focus,textarea:focus{outline:none;border-color:#0071E3;box-shadow:0 0 0 3px rgba(0,113,227,0.15)}
+label{font-size:13px;font-weight:600;color:#1D1D1F}
+blockquote{margin:12px 0;padding:12px 16px;border-left:3px solid #0071E3;background:#F5F5F7;border-radius:0 12px 12px 0;color:#1D1D1F;overflow-wrap:anywhere}
+@media (max-width:480px){.wrap{padding:32px 16px 48px}h1{font-size:28px}.card{padding:20px}}
+@media (prefers-reduced-motion:reduce){*{transition:none}}
 `;
 
 function esc(s: string): string {
