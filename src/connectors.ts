@@ -142,7 +142,10 @@ export async function assemblyaiTranscribe(
  * repeat claim can be recognised across nights. The embedding here is a
  * deterministic local hash vector in Stage 1; the live Pinecone inference
  * endpoint (POST /embeddings or /rerank) is wired in Stage 2.
- * UNTESTED LIVE: no Pinecone connector exists yet.
+ * Update Nov 28, 2026 ~16:57 WAT: the Pinecone connector now exists and is
+ * attached, verified via /connected on the live Sprite. pineconeUpsert is
+ * still not called in the verdict pipeline, so repeats are still caught by
+ * transcript-hash dedupe, not by a live vector lookup.
  */
 export async function pineconeUpsert(
   connectionId: string,

@@ -120,7 +120,7 @@ ${ev}</div>`;
   const moreButton = verdicts.length > 3 ? `<button type="button" class="morebtn" id="moreBtn">Show all ${verdicts.length} verdicts</button>` : "";
   const modeNote = config.mockMode
     ? "Mock mode: no keys, no network, $0. A claim with no verified evidence gets NO_EVIDENCE, never a favourable guess."
-    : "Live mode: AssemblyAI and Tavily are attached through the Sprites gateway. Pinecone is not attached. A claim with no verified evidence gets NO_EVIDENCE, never a favourable guess.";
+    : "Live mode: AssemblyAI, Tavily and Pinecone are attached through the Sprites gateway. A claim with no verified evidence gets NO_EVIDENCE, never a favourable guess.";
   const livePill = config.mockMode
     ? `<span class="livepill" style="background:#F5F5F7;color:#6E6E73"><i style="background:#6E6E73"></i>Mock mode</span>`
     : `<span class="livepill"><i></i>Live · AssemblyAI + Tavily</span>`;

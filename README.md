@@ -12,7 +12,7 @@ Late-night voice notes are full of confident claims. By morning nobody checks th
 
 ## The solution
 
-A personal agent that lives on a Fly.io Sprite. You drop in a voice note. It transcribes it (AssemblyAI connector), pulls the claim out in code, searches the web for evidence (Tavily connector), and files a morning verdict: TRUE, FALSE, or NO_EVIDENCE. Repeats are caught today by transcript-hash dedupe; Pinecone claim memory is wired but not live, Qeeb could not log in to Pinecone. A claim with no verified evidence gets NO_EVIDENCE, never a favourable guess. A note that cannot be checked safely gets BLOCKED, also never a favourable guess.
+A personal agent that lives on a Fly.io Sprite. You drop in a voice note. It transcribes it (AssemblyAI connector), pulls the claim out in code, searches the web for evidence (Tavily connector), and files a morning verdict: TRUE, FALSE, or NO_EVIDENCE. Repeats are caught today by transcript-hash dedupe; the Pinecone connector is attached live, but pineconeUpsert is not called in the verdict pipeline yet, so memory is still the hash dedupe, not a live vector lookup. A claim with no verified evidence gets NO_EVIDENCE, never a favourable guess. A note that cannot be checked safely gets BLOCKED, also never a favourable guess.
 
 ## How it works
 
@@ -101,7 +101,7 @@ Failure path on the page: submit a note whose claim does not appear in its trans
 | Mock verdicts (fixture evidence, fixture transcripts) | SIMULATED | labelled "mock evidence, fixture supplied" on the page |
 | AssemblyAI transcription via Sprites gateway | LIVE | Sample audio transcribed via gateway from inside Sprite, status completed, Nov 28 ~13:20 WAT; web notes use provided transcript, audio path is transcribeAudioUrl |
 | Tavily search + quote verification via gateway | LIVE | Great Wall FALSE and Eiffel TRUE, both live, 1 search each, verified Nov 28 ~13:20 WAT |
-| Pinecone claim memory via gateway | WIRED NOT LIVE | Qeeb could not log in to Pinecone, connector not added; repeats are caught by transcript-hash dedupe, not a live vector lookup |
+| Pinecone claim memory via gateway | ATTACHED, NOT USED | Connector attached true, verified Nov 28 ~16:57 WAT via /connected; pineconeUpsert is not called in the verdict pipeline, repeats are caught by transcript-hash dedupe, not a live vector lookup |
 | Live LLM wording (OpenRouter free Gemma) | WIRED NOT LIVE | `src/llm.ts`, no key, mock default, 0 calls |
 | Running on a Fly.io Sprite | LIVE | Sprite `truth-desk`, org `roqeeb-salaudeen`, https://truth-desk-b6337.sprites.app/, service `web` running on port 3000, mode live, verified Nov 28 ~13:20 WAT |
 | Real audio upload | NOT BUILT | Web form takes transcripts; AssemblyAI transcription is proven live via gateway, but no audio upload UI yet |
@@ -112,7 +112,7 @@ AssemblyAI and Tavily have both been called live from this project. Pinecone has
 
 - Stage 2 takes transcripts, not audio. Real audio needs the AssemblyAI connector on a Sprite.
 - Mock evidence is fixture-supplied and labelled as such. It is not a live fetch. The live path verifies quotes against fetched pages and drops unverified quotes.
-- AssemblyAI and Tavily are attached live in the Fly org, verified Nov 28, 2026 ~13:20 WAT and again ~16:24 WAT with 8 verdicts in live mode. Pinecone is not attached, Qeeb could not log in to Pinecone, so memory is transcript-hash dedupe, not a live vector lookup.
+- AssemblyAI, Tavily and Pinecone are all attached live in the Fly org, verified Nov 28, 2026 ~16:57 WAT with all three attached true via /connected. Pinecone memory is still not used in the verdict pipeline: pineconeUpsert is not called, so repeats are caught by transcript-hash dedupe, not a live vector lookup.
 - The demo video is recorded: demo/truth-desk-demo-vo.mp4, 159.5 sec, 1280x720, voiced, Eiffel TRUE live, Great Wall FALSE live, watched and verified Nov 28, 2026. It is not yet uploaded, and the X post and Google Form are not yet submitted.
 - Pinecone memory is wired only: repeats are caught today by transcript-hash dedupe, not by a live vector lookup.
 
