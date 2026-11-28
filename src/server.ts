@@ -5,84 +5,52 @@ import { Library, type Verdict } from "./library.js";
 import { processNote } from "./verdict.js";
 
 const CSS = `
-:root{
---bg:#0B1220;--surface:#111827;--border:#1F2937;--text:#E5E7EB;--muted:#9CA3AF;--accent:#38BDF8;--accent-hover:#7DD3FC;--danger:#DC2626;--danger-text:#F87171;--danger-bg:#1F0A0A;
-}
 *{box-sizing:border-box}
-html{font-size:16px}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.55}
-a{color:var(--accent);overflow-wrap:anywhere}
-a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.wrap{max-width:880px;margin:0 auto;padding:32px 20px 64px}
-header{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px;margin-bottom:8px}
-h1{font-size:28px;margin:0;letter-spacing:-.02em}
-.mode{font-size:13px;font-weight:700;padding:4px 12px;border-radius:999px;border:1px solid var(--accent);color:var(--accent)}
-.mode.mock{border-color:#374151;color:var(--muted)}
-.sub{color:var(--muted);margin:0 0 24px}
-.stats{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 24px}
-.stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 16px;min-width:120px}
-.stat b{display:block;font-size:20px;line-height:1.2}
-.stat span{font-size:13px;color:var(--muted)}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px 22px;margin:0 0 16px;transition:border-color 200ms ease}
-.card:hover{border-color:var(--accent)}
-.card.verdict-true{border-left:3px solid var(--accent)}
-.card.verdict-false,.card.verdict-blocked{border-left:3px solid var(--danger)}
-.badge{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--accent);color:var(--accent);margin-right:8px}
-.badge.bad{border-color:var(--danger);color:var(--danger-text)}
-.badge.blocked{border-color:var(--danger);color:#FFFFFF;background:var(--danger)}
-.badge.mut{border-color:#374151;color:var(--muted)}
-.badge.live{border-color:var(--accent);color:var(--accent)}
-.failcard{border:1px solid var(--danger);border-radius:12px;padding:20px 22px;margin:0 0 16px;background:var(--danger-bg)}
-.failcard h2{color:var(--danger-text)}
-.failcard p{color:#FECACA}
-h2{font-size:17px;margin:0 0 6px}
+body{margin:0;background:#0B1220;color:#E5E7EB;font-family:Inter,system-ui,-apple-system,sans-serif;line-height:1.6}
+a{color:#38BDF8;overflow-wrap:anywhere}
+.wrap{max-width:720px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:24px;margin:0 0 4px}
+h2{font-size:16px;margin:0 0 6px}
 p{margin:6px 0;color:#D1D5DB}
-.small{color:var(--muted);font-size:13px}
-button{background:var(--accent);color:#082F49;border:0;border-radius:8px;padding:10px 16px;min-height:44px;font-weight:600;cursor:pointer;transition:background 200ms ease}
-button:hover{background:var(--accent-hover)}
-input,textarea{width:100%;background:var(--bg);color:var(--text);border:1px solid #374151;border-radius:8px;padding:10px 12px;font:inherit;margin:6px 0 12px}
-input:focus,textarea:focus{border-color:var(--accent)}
-label{font-size:13px;color:var(--muted)}
-blockquote{margin:10px 0;padding:10px 14px;border-left:3px solid var(--accent);background:var(--bg);border-radius:0 8px 8px 0;color:#D1D5DB;overflow-wrap:anywhere}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-@media (max-width:480px){.wrap{padding:24px 16px 48px}h1{font-size:24px}.card{padding:16px}}
+.small{color:#9CA3AF;font-size:13px}
+.sub{color:#9CA3AF;margin:0 0 24px}
+.card{border:1px solid #1F2937;border-radius:8px;padding:16px;margin:0 0 16px}
+.fail{color:#F87171}
+button{background:#38BDF8;color:#082F49;border:0;border-radius:8px;padding:10px 16px;min-height:44px;font-weight:600;cursor:pointer}
+input,textarea{width:100%;background:#0B1220;color:#E5E7EB;border:1px solid #374151;border-radius:8px;padding:10px 12px;font:inherit;margin:6px 0 12px}
+label{font-size:13px;color:#9CA3AF}
+blockquote{margin:10px 0;padding:10px 14px;border-left:3px solid #38BDF8;color:#D1D5DB;overflow-wrap:anywhere}
+@media (max-width:480px){.wrap{padding:24px 16px 48px}}
 `;
 
 function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function badge(v: Verdict): string {
-  if (v.verdict === "TRUE") return `<span class="badge">TRUE</span>`;
-  if (v.verdict === "FALSE") return `<span class="badge bad">FALSE</span>`;
-  if (v.verdict === "BLOCKED" || v.verdict === "FAILED") return `<span class="badge blocked">${esc(v.verdict)}</span>`;
-  return `<span class="badge mut">${esc(v.verdict)}</span>`;
+function label(v: Verdict): string {
+  return v.verdict === "FALSE" || v.verdict === "BLOCKED" || v.verdict === "FAILED" ? `<strong class="fail">${esc(v.verdict)}</strong>` : `<strong>${esc(v.verdict)}</strong>`;
 }
 
 function page(lib: Library, config: Config): string {
   const verdicts = lib.all();
-  const liveCount = verdicts.filter((v) => v.mode === "live").length;
-  const searches = verdicts.reduce((n, v) => n + v.searchesUsed, 0);
   const failures = verdicts.filter((v) => v.verdict === "BLOCKED" || v.verdict === "FAILED" || v.verdict === "NO_EVIDENCE");
   const failureSection =
     failures.length === 0
       ? ""
-      : `<div class="failcard" role="alert"><h2>Failure cases (${failures.length})</h2>
-<p>These notes could not be verified. They are shown in red and filed as BLOCKED or NO_EVIDENCE, never as a favourable guess.</p>
+      : `<div class="card"><h2 class="fail">Failure cases (${failures.length})</h2>
+<p>These notes could not be verified. They are filed as BLOCKED or NO_EVIDENCE, never as a favourable guess.</p>
 ${failures
   .map(
-    (v) => `<p><strong>${esc(v.verdict)}</strong> &middot; ${esc(v.claim)}<br><span class="small">Reason: ${esc(v.reason ?? "not recorded (pre-Stage 2)")}</span></p>`,
+    (v) => `<p><strong class="fail">${esc(v.verdict)}</strong> &middot; ${esc(v.claim)}<br><span class="small">Reason: ${esc(v.reason ?? "not recorded (pre-Stage 2)")}</span></p>`,
   )
   .join("")}
 </div>`;
-  const cardClass = (v: Verdict) =>
-    v.verdict === "TRUE" ? "card verdict-true" : v.verdict === "FALSE" || v.verdict === "BLOCKED" || v.verdict === "FAILED" ? "card verdict-false" : "card";
   const rows = verdicts
     .map(
-      (v) => `<div class="${cardClass(v)}"><h2>${badge(v)} ${esc(v.claim)}</h2>
+      (v) => `<div class="card"><h2>${label(v)} ${esc(v.claim)}</h2>
 <p>${esc(v.summary)}</p>
 <p class="small">Reason: ${esc(v.reason ?? "not recorded (pre-Stage 2)")}</p>
-<p class="small"><span class="badge ${v.mode === "live" ? "live" : "mut"}" role="status" aria-atomic="true">${v.mode === "live" ? "Live" : "Mock"}</span> Note ${esc(v.noteId)} &middot; recorded ${esc(v.recordedAt)} &middot; ${v.evidence.length} evidence item(s) &middot; ${v.searchesUsed} searches &middot; ${v.llmCalls} LLM calls &middot; $0.00</p>
+<p class="small">${v.mode === "live" ? "Live" : "Mock"} &middot; Note ${esc(v.noteId)} &middot; recorded ${esc(v.recordedAt)} &middot; ${v.evidence.length} evidence item(s) &middot; ${v.searchesUsed} searches &middot; ${v.llmCalls} LLM calls &middot; $0.00</p>
 ${v.evidence.map((e) => `<blockquote>"${esc(e.quote)}" - <a href="${esc(e.url)}">${esc(e.url)}</a> ${e.verifiedInCode ? "(verified in code)" : v.mode === "live" ? "(not verified in code)" : "(mock evidence, fixture supplied)"}</blockquote>`).join("")}
 </div>`,
     )
@@ -91,21 +59,15 @@ ${v.evidence.map((e) => `<blockquote>"${esc(e.quote)}" - <a href="${esc(e.url)}"
     ? "Mock mode: no keys, no network, $0. A claim with no verified evidence gets NO_EVIDENCE, never a favourable guess."
     : "Live mode: AssemblyAI and Tavily are attached through the Sprites gateway. Pinecone is not attached. A claim with no verified evidence gets NO_EVIDENCE, never a favourable guess.";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2AM Truth Desk</title><style>${CSS}</style></head><body><div class="wrap">
-<header><h1>2AM Truth Desk</h1><span class="mode ${config.mockMode ? "mock" : ""}" role="status" aria-atomic="true">${config.mockMode ? "Mock mode" : "Live on a Sprite"}</span></header>
-<p class="sub">Drop a wild 2am voice note. Wake up to a verified verdict. One promise only.</p>
-<div class="stats" role="status" aria-atomic="true">
-<div class="stat"><b>${verdicts.length}</b><span>morning verdicts</span></div>
-<div class="stat"><b>${liveCount} live</b><span>verified on the Sprite</span></div>
-<div class="stat"><b>${searches}</b><span>live searches</span></div>
-<div class="stat"><b>$0.00</b><span>spent, 0 LLM calls</span></div>
-</div>
+<h1>2AM Truth Desk</h1>
+<p class="sub">Drop a wild 2am voice note. Wake up to a verified verdict.</p>
 <div class="card"><h2>Drop a note</h2>
 <form method="post" action="/note"><label for="transcript">Voice-note transcript</label>
-<textarea id="transcript" name="transcript" rows="3" required aria-describedby="form-help" placeholder="I swear the Eiffel Tower grows taller in summer..."></textarea>
+<textarea id="transcript" name="transcript" rows="3" required placeholder="I swear the Eiffel Tower grows taller in summer..."></textarea>
 <label for="claim">Claim to check (must appear in the transcript)</label>
 <input id="claim" name="claim" required placeholder="The Eiffel Tower grows taller in summer">
 <button type="submit">Check it by morning</button></form>
-<p class="small" id="form-help">${modeNote}</p></div>
+<p class="small">${modeNote}</p></div>
 ${failureSection}
 <h2 style="margin:24px 0 12px">Morning verdicts (${verdicts.length})</h2>
 ${rows || `<div class="card"><p>No verdicts yet. Run <code>npm run dev</code> to file the 3 fixture notes.</p></div>`}
