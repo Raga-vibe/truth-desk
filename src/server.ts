@@ -6,25 +6,54 @@ import { processNote } from "./verdict.js";
 
 const CSS = `
 *{box-sizing:border-box}
-body{margin:0;background:#FFFFFF;color:#1D1D1F;font-family:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;line-height:1.6;font-size:16px;-webkit-font-smoothing:antialiased}
+body{margin:0;background:#FFFFFF;color:#1D1D1F;font-family:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;line-height:1.55;font-size:16px;-webkit-font-smoothing:antialiased}
 a{color:#0071E3;text-decoration:none;overflow-wrap:anywhere}
 a:hover{text-decoration:underline}
-.wrap{max-width:720px;margin:0 auto;padding:48px 20px 64px}
-h1{font-size:32px;line-height:1.2;letter-spacing:-0.02em;font-weight:700;margin:0 0 8px}
+.wrap{max-width:680px;margin:0 auto;padding:40px 20px 64px}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;color:#6E6E73;text-transform:uppercase}
+h1{font-size:34px;line-height:1.15;letter-spacing:-0.02em;font-weight:700;margin:8px 0}
+.sub{color:#6E6E73;margin:0 0 16px;font-size:17px}
+.livepill{display:inline-flex;align-items:center;gap:6px;background:#E6F4EA;color:#137333;font-size:13px;font-weight:600;border-radius:999px;padding:6px 12px;margin:0 0 28px}
+.livepill i{width:8px;height:8px;border-radius:50%;background:#1E9E50;display:inline-block}
+.card{border:1px solid #E5E5EA;border-radius:20px;padding:24px;margin:0 0 16px;background:#FFFFFF}
+.formcard{background:#F5F5F7;border-color:#E5E5EA}
 h2{font-size:17px;line-height:1.35;font-weight:600;margin:0 0 8px}
 p{margin:8px 0;color:#1D1D1F}
 .small{color:#6E6E73;font-size:13px;line-height:1.5}
-.sub{color:#6E6E73;margin:0 0 32px;font-size:17px}
-.card{border:1px solid #E5E5EA;border-radius:16px;padding:24px;margin:0 0 16px;background:#FFFFFF}
-.fail{color:#D70015}
 button{background:#0071E3;color:#FFFFFF;border:0;border-radius:12px;padding:0 20px;min-height:48px;font-size:16px;font-weight:600;cursor:pointer;transition:opacity 150ms ease}
 button:hover{opacity:0.9}
 button:focus-visible{outline:2px solid #0071E3;outline-offset:2px}
-input,textarea{width:100%;background:#F5F5F7;color:#1D1D1F;border:1px solid #D2D2D7;border-radius:12px;padding:12px 14px;font:inherit;margin:6px 0 16px}
+input,textarea{width:100%;background:#FFFFFF;color:#1D1D1F;border:1px solid #D2D2D7;border-radius:12px;padding:12px 14px;font:inherit;margin:6px 0 16px}
 input:focus,textarea:focus{outline:none;border-color:#0071E3;box-shadow:0 0 0 3px rgba(0,113,227,0.15)}
 label{font-size:13px;font-weight:600;color:#1D1D1F}
-blockquote{margin:12px 0;padding:12px 16px;border-left:3px solid #0071E3;background:#F5F5F7;border-radius:0 12px 12px 0;color:#1D1D1F;overflow-wrap:anywhere}
-@media (max-width:480px){.wrap{padding:32px 16px 48px}h1{font-size:28px}.card{padding:20px}}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 16px}
+.chip{background:#FFFFFF;color:#1D1D1F;border:1px solid #D2D2D7;border-radius:999px;min-height:36px;padding:0 14px;font-size:14px;font-weight:600;cursor:pointer}
+.chip.active{background:#1D1D1F;color:#FFFFFF;border-color:#1D1D1F}
+.vcard{border:1px solid #E5E5EA;border-radius:18px;padding:20px;margin:0 0 12px;background:#FFFFFF}
+.pill{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;border-radius:999px;padding:4px 10px;margin-bottom:10px}
+.pill-true{background:#E6F4EA;color:#137333}
+.pill-false{background:#FDECEA;color:#D70015}
+.pill-no{background:#F5F5F7;color:#6E6E73}
+.pill-blocked{background:#FDECEA;color:#D70015}
+.claim{font-size:18px;line-height:1.35;font-weight:650;margin:0 0 6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.summary{color:#3A3A3C;font-size:15px;margin:6px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.reason{color:#6E6E73;font-size:13px;margin:6px 0 0}
+.meta{color:#6E6E73;font-size:12px;margin:10px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+details.evidence{border-top:1px solid #EFEFF0;margin-top:14px;padding-top:12px}
+details.evidence summary{cursor:pointer;color:#0071E3;font-size:14px;font-weight:600}
+details.evidence summary:focus-visible{outline:2px solid #0071E3;outline-offset:2px;border-radius:4px}
+blockquote{margin:12px 0 0;padding:12px 14px;background:#F5F5F7;border-radius:12px;color:#1D1D1F;font-size:14px;overflow-wrap:anywhere}
+blockquote .quote{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+blockquote .src{color:#6E6E73;font-size:13px}
+.failrow{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid #EFEFF0}
+.failrow:first-of-type{border-top:0}
+.failrow .pill{margin:0;flex:none}
+.failrow .claim{font-size:15px;-webkit-line-clamp:1}
+.morebtn{width:100%;background:#FFFFFF;color:#0071E3;border:1px solid #D2D2D7;border-radius:12px;min-height:48px;font-size:15px;font-weight:600;cursor:pointer;margin:4px 0 16px}
+.morebtn:hover{background:#F5F5F7}
+.hidden{display:none}
+.foot{color:#6E6E73;font-size:13px}
+@media (max-width:480px){.wrap{padding:32px 16px 48px}h1{font-size:28px}.card,.vcard{padding:20px}}
 @media (prefers-reduced-motion:reduce){*{transition:none}}
 `;
 
@@ -32,41 +61,93 @@ function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function label(v: Verdict): string {
-  return v.verdict === "FALSE" || v.verdict === "BLOCKED" || v.verdict === "FAILED" ? `<strong class="fail">${esc(v.verdict)}</strong>` : `<strong>${esc(v.verdict)}</strong>`;
+function pillClass(v: Verdict): string {
+  if (v.verdict === "TRUE") return "pill-true";
+  if (v.verdict === "FALSE" || v.verdict === "BLOCKED" || v.verdict === "FAILED") return "pill-false";
+  return "pill-no";
+}
+
+function groupOf(v: Verdict): string {
+  if (v.verdict === "TRUE") return "true";
+  if (v.verdict === "FALSE") return "false";
+  return "blocked";
+}
+
+function domainOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+function shortDate(s: string): string {
+  return s.slice(0, 10);
 }
 
 function page(lib: Library, config: Config): string {
-  const verdicts = lib.all();
+  const verdicts = [...lib.all()].reverse();
   const failures = verdicts.filter((v) => v.verdict === "BLOCKED" || v.verdict === "FAILED" || v.verdict === "NO_EVIDENCE");
+  const trueCount = verdicts.filter((v) => v.verdict === "TRUE").length;
+  const falseCount = verdicts.filter((v) => v.verdict === "FALSE").length;
+  const blockedCount = verdicts.length - trueCount - falseCount;
   const failureSection =
     failures.length === 0
       ? ""
-      : `<div class="card"><h2 class="fail">Failure cases (${failures.length})</h2>
-<p>These notes could not be verified. They are filed as BLOCKED or NO_EVIDENCE, never as a favourable guess.</p>
+      : `<div class="card"><h2>Could not verify (${failures.length})</h2>
+<p class="small">Filed as BLOCKED or NO_EVIDENCE, never as a favourable guess.</p>
 ${failures
   .map(
-    (v) => `<p><strong class="fail">${esc(v.verdict)}</strong> &middot; ${esc(v.claim)}<br><span class="small">Reason: ${esc(v.reason ?? "not recorded (pre-Stage 2)")}</span></p>`,
+    (v) => `<div class="failrow"><span class="pill ${pillClass(v)}">${esc(v.verdict)}</span><div><p class="claim">${esc(v.claim)}</p><p class="reason">${esc(v.reason ?? "not recorded")}</p></div></div>`,
   )
   .join("")}
 </div>`;
   const rows = verdicts
-    .map(
-      (v) => `<div class="card"><h2>${label(v)} ${esc(v.claim)}</h2>
-<p>${esc(v.summary)}</p>
-<p class="small">Reason: ${esc(v.reason ?? "not recorded (pre-Stage 2)")}</p>
-<p class="small">${v.mode === "live" ? "Live" : "Mock"} &middot; Note ${esc(v.noteId)} &middot; recorded ${esc(v.recordedAt)} &middot; ${v.evidence.length} evidence item(s) &middot; ${v.searchesUsed} searches &middot; ${v.llmCalls} LLM calls &middot; $0.00</p>
-${v.evidence.map((e) => `<blockquote>"${esc(e.quote)}" - <a href="${esc(e.url)}">${esc(e.url)}</a> ${e.verifiedInCode ? "(verified in code)" : v.mode === "live" ? "(not verified in code)" : "(mock evidence, fixture supplied)"}</blockquote>`).join("")}
-</div>`,
-    )
+    .map((v, i) => {
+      const ev = v.evidence.length
+        ? `<details class="evidence"><summary>Evidence (${v.evidence.length})</summary>
+${v.evidence.map((e) => `<blockquote><span class="quote">"${esc(e.quote)}"</span><br><span class="src"><a href="${esc(e.url)}">${esc(domainOf(e.url))}</a> ${e.verifiedInCode ? "· verified in code" : v.mode === "live" ? "· not verified in code" : "· mock evidence"}</span></blockquote>`).join("")}
+</details>`
+        : "";
+      return `<div class="vcard${i >= 3 ? " extra hidden" : ""}" data-group="${groupOf(v)}"><span class="pill ${pillClass(v)}">${esc(v.verdict)}</span>
+<p class="claim">${esc(v.claim)}</p>
+<p class="summary">${esc(v.summary)}</p>
+<p class="reason">${esc(v.reason ?? "not recorded")}</p>
+<p class="meta">${v.mode === "live" ? "Live" : "Mock"} · ${esc(shortDate(v.recordedAt))} · ${v.evidence.length} evidence · ${v.searchesUsed} searches · $0.00</p>
+${ev}</div>`;
+    })
     .join("");
+  const moreButton = verdicts.length > 3 ? `<button type="button" class="morebtn" id="moreBtn">Show all ${verdicts.length} verdicts</button>` : "";
   const modeNote = config.mockMode
     ? "Mock mode: no keys, no network, $0. A claim with no verified evidence gets NO_EVIDENCE, never a favourable guess."
     : "Live mode: AssemblyAI and Tavily are attached through the Sprites gateway. Pinecone is not attached. A claim with no verified evidence gets NO_EVIDENCE, never a favourable guess.";
+  const livePill = config.mockMode
+    ? `<span class="livepill" style="background:#F5F5F7;color:#6E6E73"><i style="background:#6E6E73"></i>Mock mode</span>`
+    : `<span class="livepill"><i></i>Live · AssemblyAI + Tavily</span>`;
+  const script = `<script>
+const chips=document.querySelectorAll('.chip');
+const cards=[...document.querySelectorAll('.vcard')];
+const moreBtn=document.getElementById('moreBtn');
+let filter='all',expanded=false;
+function apply(){
+  let shown=0;
+  cards.forEach((c,i)=>{
+    const match=filter==='all'||c.dataset.group===filter;
+    const inFirst=i<3||expanded;
+    c.classList.toggle('hidden',!(match&&inFirst));
+    if(match&&inFirst)shown++;
+  });
+  if(moreBtn){moreBtn.classList.toggle('hidden',filter!=='all');moreBtn.textContent=expanded?'Show less':'Show all '+cards.length+' verdicts';}
+}
+chips.forEach(ch=>ch.addEventListener('click',()=>{chips.forEach(x=>x.classList.remove('active'));ch.classList.add('active');filter=ch.dataset.filter;apply();}));
+if(moreBtn)moreBtn.addEventListener('click',()=>{expanded=!expanded;apply();});
+</script>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2AM Truth Desk</title><style>${CSS}</style></head><body><div class="wrap">
-<h1>2AM Truth Desk</h1>
-<p class="sub">Drop a wild 2am voice note. Wake up to a verified verdict.</p>
-<div class="card"><h2>Drop a note</h2>
+<p class="eyebrow">2AM Truth Desk</p>
+<h1>Wake up to a verified verdict.</h1>
+<p class="sub">Drop a wild 2am voice note. We check the claim before morning.</p>
+${livePill}
+<div class="card formcard"><h2>Drop a note</h2>
 <form method="post" action="/note"><label for="transcript">Voice-note transcript</label>
 <textarea id="transcript" name="transcript" rows="3" required placeholder="I swear the Eiffel Tower grows taller in summer..."></textarea>
 <label for="claim">Claim to check (must appear in the transcript)</label>
@@ -75,9 +156,11 @@ ${v.evidence.map((e) => `<blockquote>"${esc(e.quote)}" - <a href="${esc(e.url)}"
 <p class="small">${modeNote}</p></div>
 ${failureSection}
 <h2 style="margin:24px 0 12px">Morning verdicts (${verdicts.length})</h2>
+<div class="chips"><button type="button" class="chip active" data-filter="all">All ${verdicts.length}</button><button type="button" class="chip" data-filter="true">True ${trueCount}</button><button type="button" class="chip" data-filter="false">False ${falseCount}</button><button type="button" class="chip" data-filter="blocked">Blocked ${blockedCount}</button></div>
 ${rows || `<div class="card"><p>No verdicts yet. Run <code>npm run dev</code> to file the 3 fixture notes.</p></div>`}
-<p class="small"><a href="/verdicts">Verdicts as JSON</a> &middot; <a href="/connected">Connector status</a> &middot; <a href="/healthz">Health</a></p>
-</div></body></html>`;
+${moreButton}
+<p class="foot"><a href="/verdicts">Verdicts as JSON</a> &middot; <a href="/connected">Connector status</a> &middot; <a href="/healthz">Health</a></p>
+</div>${script}</body></html>`;
 }
 
 function readBody(req: IncomingMessage): Promise<string> {

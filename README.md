@@ -12,7 +12,7 @@ Late-night voice notes are full of confident claims. By morning nobody checks th
 
 ## The solution
 
-A personal agent that lives on a Fly.io Sprite. You drop in a voice note. It transcribes it (AssemblyAI connector), pulls the claim out in code, searches the web for evidence (Tavily connector), remembers past claims (Pinecone connector), and files a morning verdict: TRUE, FALSE, or NO_EVIDENCE. A claim with no verified evidence gets NO_EVIDENCE, never a favourable guess. A note that cannot be checked safely gets BLOCKED, also never a favourable guess.
+A personal agent that lives on a Fly.io Sprite. You drop in a voice note. It transcribes it (AssemblyAI connector), pulls the claim out in code, searches the web for evidence (Tavily connector), and files a morning verdict: TRUE, FALSE, or NO_EVIDENCE. Repeats are caught today by transcript-hash dedupe; Pinecone claim memory is wired but not live, Qeeb could not log in to Pinecone. A claim with no verified evidence gets NO_EVIDENCE, never a favourable guess. A note that cannot be checked safely gets BLOCKED, also never a favourable guess.
 
 ## How it works
 
@@ -38,12 +38,12 @@ src/trace.ts       JSONL trace per run
 src/server.ts      GET / , POST /note, GET /verdicts, GET /connected
 fixtures/          3 voice-note transcripts with expected verdicts
 tests/             run-mock.ts (happy path) + run-failure.ts (failure path)
-demo/              DEMO-SCRIPT.md (3-minute demo, video not recorded yet)
+demo/              DEMO-SCRIPT.md (3-minute demo, video recorded Nov 28, 2026, demo/truth-desk-demo-vo.mp4, 159.5 sec)
 ```
 
 ## Live demo
 
-Live on a Fly.io Sprite: https://truth-desk-b6337.sprites.app/ (public URL, no token needed). Sprite name `truth-desk`, org `roqeeb-salaudeen`, service `web` running on port 3000, mode live. Verified Nov 28, 2026 ~13:20 WAT: `/healthz` `{"ok":true,"verdicts":7,"mode":"live"}`, `/connected` shows AssemblyAI attached true, Tavily attached true, Pinecone attached false. Status page locally: `http://localhost:3000` after `npm run serve`.
+Live on a Fly.io Sprite: https://truth-desk-b6337.sprites.app/ (public URL, no token needed). Sprite name `truth-desk`, org `roqeeb-salaudeen`, service `web` running on port 3000, mode live. Verified Nov 28, 2026 ~16:24 WAT: `/healthz` `{"ok":true,"verdicts":8,"mode":"live"}`, `/connected` shows AssemblyAI attached true, Tavily attached true, Pinecone attached false. Status page locally: `http://localhost:3000` after `npm run serve`.
 
 ## Evidence
 
@@ -112,15 +112,14 @@ AssemblyAI and Tavily have both been called live from this project. Pinecone has
 
 - Stage 2 takes transcripts, not audio. Real audio needs the AssemblyAI connector on a Sprite.
 - Mock evidence is fixture-supplied and labelled as such. It is not a live fetch. The live path verifies quotes against fetched pages and drops unverified quotes.
-- No connectors exist in the Fly org yet: gateway list from inside the Sprite returned `connections: []` on Nov 28, 2026. Adding AssemblyAI, Tavily and Pinecone in the dashboard is the only thing Qeeb can do, and it blocks any live verdict. Nothing has run in live mode.
-- The LLM path has never made a live call in this project.
-- The demo video is not recorded yet. The script is in `demo/DEMO-SCRIPT.md`.
+- AssemblyAI and Tavily are attached live in the Fly org, verified Nov 28, 2026 ~13:20 WAT and again ~16:24 WAT with 8 verdicts in live mode. Pinecone is not attached, Qeeb could not log in to Pinecone, so memory is transcript-hash dedupe, not a live vector lookup.
+- The demo video is recorded: demo/truth-desk-demo-vo.mp4, 159.5 sec, 1280x720, voiced, Eiffel TRUE live, Great Wall FALSE live, watched and verified Nov 28, 2026. It is not yet uploaded, and the X post and Google Form are not yet submitted.
 - Pinecone memory is wired only: repeats are caught today by transcript-hash dedupe, not by a live vector lookup.
 
 ## Roadmap
 
 - Stage 3 (done Nov 28, 2026 ~11:47 UTC except connectors): Sprite `truth-desk` created, code deployed, service running on the public URL, `/connected` verified, checkpoint v2. Connectors still missing.
-- Stage 4: Qeeb adds AssemblyAI, Tavily and Pinecone connectors in the Fly dashboard and allows the `truth-desk` Sprite to use them; then set `LIVE_CONNECTORS=true` on the Sprite, run one live note end to end, check the trace, record the demo video, and submit before Mon Nov 30 09:00 WAT.
+- Stage 4: AssemblyAI and Tavily added Nov 28, 2026, `LIVE_CONNECTORS=true` set on the Sprite, live notes run end to end, demo video recorded. Pinecone skipped, Qeeb could not log in. Remaining before Mon Nov 30 09:00 WAT: upload the demo video, post on X tagging @flydotio, and submit the Google Form.
 
 ## Env vars
 
