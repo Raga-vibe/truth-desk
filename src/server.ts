@@ -5,14 +5,15 @@ import type { Config } from "./config.js";
 import { resolveInside } from "./config.js";
 import { discoverGateway, findConnection } from "./connectors.js";
 import { Library, type Verdict } from "./library.js";
+import { transcribeAudioUrl } from "./transcribe.js";
 import { processNote } from "./verdict.js";
 
 const CSS = `
 *{box-sizing:border-box}
-body{margin:0;background:#FFFFFF;color:#1D1D1F;font-family:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;line-height:1.55;font-size:16px;-webkit-font-smoothing:antialiased}
+body{margin:0;background:radial-gradient(1200px 560px at 50% -8%,#DCEBFF 0%,rgba(220,235,255,0) 60%),linear-gradient(180deg,#FFFFFF 0%,#F0F6FF 55%,#E4EEFF 100%);color:#1D1D1F;font-family:-apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;line-height:1.55;font-size:16px;-webkit-font-smoothing:antialiased}
 a{color:#0071E3;text-decoration:none;overflow-wrap:anywhere}
 a:hover{text-decoration:underline}
-.wrap{max-width:680px;margin:0 auto;padding:40px 20px 64px}
+.wrap{max-width:1120px;margin:0 auto;padding:48px 32px 64px}
 .eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;color:#6E6E73;text-transform:uppercase}
 h1{font-size:34px;line-height:1.15;letter-spacing:-0.02em;font-weight:700;margin:8px 0}
 .sub{color:#6E6E73;margin:0 0 16px;font-size:17px}
@@ -60,6 +61,9 @@ blockquote .src{color:#6E6E73;font-size:13px}
 .recbtn.recording{background:#FDECEA;color:#D70015;border-color:#D70015}
 audio{width:100%;margin:8px 0}
 .divider{text-align:center;color:#6E6E73;font-size:13px;margin:16px 0 8px}
+@media (min-width:900px){.layout{display:grid;grid-template-columns:400px minmax(0,1fr);gap:28px;align-items:start}.formcard{position:sticky;top:24px}h1{font-size:44px}}
+.filebtn{display:inline-flex;align-items:center;background:#FFFFFF;color:#0071E3;border:1px solid #0071E3;border-radius:12px;padding:0 16px;min-height:44px;font-size:15px;font-weight:600;cursor:pointer}
+.filebtn:hover{background:#F0F7FF}
 @media (max-width:480px){.wrap{padding:32px 16px 48px}h1{font-size:28px}.card,.vcard{padding:20px}}
 @media (prefers-reduced-motion:reduce){*{transition:none}}
 `;
@@ -146,8 +150,8 @@ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
         recordedBlob=new Blob(recordedChunks,{type:mediaRecorder.mimeType||'audio/webm'});
         audioPreview.src=URL.createObjectURL(recordedBlob);
         audioPreview.classList.remove('hidden');
-        recStatus.textContent='Recorded, ready to check.';
         stream.getTracks().forEach(t=>t.stop());
+        transcribeAudio(recordedBlob);
       };
       mediaRecorder.start();
       recBtn.textContent='Stop recording';recBtn.classList.add('recording');recStatus.textContent='Recording...';
@@ -155,22 +159,44 @@ if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
     }catch(e){recStatus.textContent='Microphone blocked. Upload a file instead.';}
   });
 }else{recBtn.disabled=true;recStatus.textContent='Recording is not supported in this browser. Upload a file instead.';}
-audioFile.addEventListener('change',()=>{if(audioFile.files.length){recordedBlob=null;audioPreview.src=URL.createObjectURL(audioFile.files[0]);audioPreview.classList.remove('hidden');}});
+async function transcribeAudio(blob){
+  recStatus.textContent='Transcribing your voice note...';
+  const fd=new FormData();
+  fd.append('audio',blob,blob.name||'voice.webm');
+  try{
+    const res=await fetch('/transcribe',{method:'POST',body:fd});
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error||'transcription failed');
+    document.getElementById('transcript').value=data.transcript;
+    recordedBlob=null;audioFile.value='';
+    recStatus.textContent='Transcript ready. Add your claim, then tap Check this claim.';
+  }catch(e){recStatus.textContent='Could not transcribe: '+e.message+' Paste the transcript instead.';}
+}
+audioFile.addEventListener('change',()=>{if(audioFile.files.length){recordedBlob=null;document.getElementById('fileName').textContent=audioFile.files[0].name;audioPreview.src=URL.createObjectURL(audioFile.files[0]);audioPreview.classList.remove('hidden');transcribeAudio(audioFile.files[0]);}});
+document.getElementById('transcript').addEventListener('input',()=>{recordedBlob=null;if(audioFile)audioFile.value='';recStatus.textContent='Using your typed transcript.';});
 document.getElementById('noteForm').addEventListener('submit',async(e)=>{
+  const transcript=document.getElementById('transcript').value.trim();
+  const claim=document.getElementById('claim').value.trim();
   const audioUrl=document.getElementById('audioUrl').value.trim();
   const file=audioFile.files.length?audioFile.files[0]:null;
   const blob=file||recordedBlob;
-  if(blob||audioUrl){
-    e.preventDefault();
-    const fd=new FormData();
-    if(blob)fd.append('audio',blob,blob.name||'voice.webm');
-    if(audioUrl)fd.append('audioUrl',audioUrl);
-    fd.append('claim',document.getElementById('claim').value);
+  const btn=document.getElementById('checkBtn');
+  if(!claim){e.preventDefault();alert('Add the claim to check first.');return;}
+  if(!transcript&&!blob&&!audioUrl){e.preventDefault();alert('Record a voice note, upload one, or paste a transcript first.');return;}
+  btn.disabled=true;btn.textContent='Checking...';
+  if(transcript){return;}
+  e.preventDefault();
+  recStatus.textContent='Transcribing, then checking the claim. This takes about 15 seconds.';
+  const fd=new FormData();
+  if(blob)fd.append('audio',blob,blob.name||'voice.webm');
+  if(audioUrl)fd.append('audioUrl',audioUrl);
+  fd.append('claim',claim);
+  try{
     const res=await fetch('/voice',{method:'POST',body:fd});
     if(res.redirected){window.location=res.url;return;}
-    if(!res.ok){alert('Voice note failed: '+await res.text());return;}
+    if(!res.ok){const t=await res.text();btn.disabled=false;btn.textContent='Check this claim';alert('Voice note failed: '+t);return;}
     window.location='/';
-  }
+  }catch(err){btn.disabled=false;btn.textContent='Check this claim';alert('Voice note failed: '+err.message);}
 });
 const chips=document.querySelectorAll('.chip');
 const cards=[...document.querySelectorAll('.vcard')];
@@ -194,13 +220,15 @@ if(moreBtn)moreBtn.addEventListener('click',()=>{expanded=!expanded;apply();});
 <h1>Get a verified verdict, any time.</h1>
 <p class="sub">Drop a voice note any time. We check the claim and file a verdict.</p>
 ${livePill}
+<div class="layout"><div class="col-form">
 <div class="card formcard"><h2>Drop a note</h2>
-<form method="post" action="/note" id="noteForm" enctype="multipart/form-data">
+<form method="post" action="/note" id="noteForm">
 <label>Voice note</label>
 <p class="small" style="margin-top:0">Record one here, or upload an audio file. In live mode it is transcribed with AssemblyAI, then checked. In mock mode audio is refused, paste the transcript instead.</p>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="recbtn" id="recBtn">Record a voice note</button><span class="small" id="recStatus" style="align-self:center"></span></div>
 <audio id="audioPreview" controls class="hidden"></audio>
-<input type="file" id="audioFile" name="audio" accept="audio/*">
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 16px"><label for="audioFile" class="filebtn">Choose an audio file</label><span class="small" id="fileName"></span></div>
+<input type="file" id="audioFile" name="audio" accept="audio/*" class="hidden">
 <label for="audioUrl">Or paste an audio URL</label>
 <input id="audioUrl" name="audioUrl" type="url" placeholder="https://example.com/note.mp3">
 <p class="divider">or paste the transcript</p>
@@ -208,13 +236,15 @@ ${livePill}
 <textarea id="transcript" name="transcript" rows="3" placeholder="I swear the Eiffel Tower grows taller in summer..."></textarea>
 <label for="claim">Claim to check (must appear in the transcript)</label>
 <input id="claim" name="claim" required placeholder="The Eiffel Tower grows taller in summer">
-<button type="submit">Check this claim</button></form>
+<button type="submit" id="checkBtn">Check this claim</button></form>
 <p class="small">${modeNote}</p></div>
+</div><div class="col-main">
 ${failureSection}
-<h2 style="margin:24px 0 12px">Verdicts (${verdicts.length})</h2>
+<h2 style="margin:4px 0 12px">Verdicts (${verdicts.length})</h2>
 <div class="chips"><button type="button" class="chip active" data-filter="all">All ${verdicts.length}</button><button type="button" class="chip" data-filter="true">True ${trueCount}</button><button type="button" class="chip" data-filter="false">False ${falseCount}</button><button type="button" class="chip" data-filter="blocked">Blocked ${blockedCount}</button></div>
 ${rows || `<div class="card"><p>No verdicts yet. Run <code>npm run dev</code> to file the 3 fixture notes.</p></div>`}
 ${moreButton}
+</div></div>
 <p class="foot"><a href="/verdicts">Verdicts as JSON</a> &middot; <a href="/connected">Connector status</a> &middot; <a href="/healthz">Health</a></p>
 </div>${script}</body></html>`;
 }
@@ -320,10 +350,19 @@ export function startServer(lib: Library, config: Config): void {
         return;
       }
       if (req.method === "POST" && url.pathname === "/note") {
-        const body = await readBody(req);
-        const params = new URLSearchParams(body);
-        const transcript = (params.get("transcript") ?? "").trim();
-        const claim = (params.get("claim") ?? "").trim();
+        const contentType = req.headers["content-type"] ?? "";
+        let transcript = "";
+        let claim = "";
+        if (contentType.includes("multipart/form-data")) {
+          const parsed = parseMultipart(await readBodyBuffer(req), contentType);
+          transcript = (parsed.fields.transcript ?? "").trim();
+          claim = (parsed.fields.claim ?? "").trim();
+        } else {
+          const body = await readBody(req);
+          const params = new URLSearchParams(body);
+          transcript = (params.get("transcript") ?? "").trim();
+          claim = (params.get("claim") ?? "").trim();
+        }
         if (!transcript || !claim) {
           res.writeHead(400, { "content-type": "application/json" });
           res.end(JSON.stringify({ error: "transcript and claim are both required" }));
@@ -359,6 +398,52 @@ export function startServer(lib: Library, config: Config): void {
         const ext = name.slice(name.lastIndexOf("."));
         res.writeHead(200, { "content-type": AUDIO_TYPES[ext] ?? "application/octet-stream" });
         createReadStream(filePath).pipe(res);
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/transcribe") {
+        const contentType = req.headers["content-type"] ?? "";
+        let audioUrl = "";
+        if (contentType.includes("multipart/form-data")) {
+          const body = await readBodyBuffer(req);
+          const parsed = parseMultipart(body, contentType);
+          audioUrl = (parsed.fields.audioUrl ?? "").trim();
+          if (parsed.file && parsed.file.data.length > 0) {
+            const ext = (parsed.file.filename.slice(parsed.file.filename.lastIndexOf(".")) || ".webm").toLowerCase();
+            if (!AUDIO_TYPES[ext]) {
+              res.writeHead(400, { "content-type": "application/json" });
+              res.end(JSON.stringify({ error: "audio must be webm, mp3, wav, m4a, ogg or mp4" }));
+              return;
+            }
+            const audioName = `voice-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
+            const audioDir = resolveInside(config.dataDir, "audio");
+            mkdirSync(audioDir, { recursive: true });
+            writeFileSync(resolveInside(audioDir, audioName), parsed.file.data);
+            const host = req.headers.host ?? `localhost:${config.port}`;
+            const proto = host.includes("sprites.app") || req.headers["x-forwarded-proto"] === "https" ? "https" : "http";
+            audioUrl = `${proto}://${host}/audio/${audioName}`;
+          }
+        } else {
+          const params = new URLSearchParams(await readBody(req));
+          audioUrl = (params.get("audioUrl") ?? "").trim();
+        }
+        if (!audioUrl) {
+          res.writeHead(400, { "content-type": "application/json" });
+          res.end(JSON.stringify({ error: "a voice note or audio URL is required" }));
+          return;
+        }
+        if (!config.liveConnectors || !config.connectionIds["assemblyai"]) {
+          res.writeHead(400, { "content-type": "application/json" });
+          res.end(JSON.stringify({ error: "audio transcription needs live mode; paste the transcript instead" }));
+          return;
+        }
+        try {
+          const transcript = await transcribeAudioUrl(audioUrl, config.connectionIds["assemblyai"]);
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify({ transcript, source: "assemblyai-gateway" }));
+        } catch (err) {
+          res.writeHead(502, { "content-type": "application/json" });
+          res.end(JSON.stringify({ error: `transcription failed: ${err instanceof Error ? err.message : String(err)}` }));
+        }
         return;
       }
       if (req.method === "POST" && url.pathname === "/voice") {
