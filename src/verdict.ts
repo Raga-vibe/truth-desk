@@ -40,8 +40,11 @@ export async function processNote(
   // Cap: 1 note per run.
   const notes = [fixture].slice(0, MAX_NOTES_PER_RUN);
   for (const note of notes) {
-    const id = `verdict-${runId}-${noteHash(note.transcript)}`;
-    if (lib.has(note.transcript)) {
+    // Audio notes have no transcript until AssemblyAI returns one, so
+    // dedupe cannot run before transcription. Typed notes dedupe first.
+    const isAudio = !!note.audioUrl;
+    let id = `verdict-${runId}-${noteHash(note.transcript || note.audioUrl || note.id)}`;
+    if (!isAudio && lib.has(note.transcript)) {
       skipped += 1;
       trace.log("dedupe", note.id, `already filed as ${lib.get(note.transcript)?.id}, skipped`, "skipped", {
         extra: { noteId: note.id },
@@ -63,6 +66,19 @@ export async function processNote(
         assemblyaiConnectionId: config.connectionIds["assemblyai"] ?? "",
       });
       source = transcriptSource;
+      if (isAudio) {
+        // The filed verdict carries the real transcript, and dedupe runs
+        // on it, so the same voice note never files twice.
+        note.transcript = transcript;
+        id = `verdict-${runId}-${noteHash(note.transcript)}`;
+        if (lib.has(note.transcript)) {
+          skipped += 1;
+          trace.log("dedupe", note.id, `already filed as ${lib.get(note.transcript)?.id}, skipped`, "skipped", {
+            extra: { noteId: note.id },
+          });
+          continue;
+        }
+      }
       trace.log("transcribe", note.id, `transcript via ${source}, ${transcript.length} chars`, "ok", {
         costUsd: 0,
         extra: { noteId: note.id, source },

@@ -43,10 +43,12 @@ export interface NoteFixture {
   evidence: { url: string; quote: string; supports: boolean }[];
   /** True when the transcript was typed/pasted by the user in the web form, not from an audio file. */
   transcriptProvided?: boolean;
+  /** Public audio URL to transcribe with AssemblyAI, for voice notes. Empty for typed transcripts. */
+  audioUrl?: string;
 }
 
 export function normalize(text: string): string {
-  return text.toLowerCase().replace(/\s+/g, " ").trim();
+  return text.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 export function noteHash(transcript: string): string {

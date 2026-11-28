@@ -4,12 +4,24 @@ import type { NoteFixture } from "./library.js";
 /**
  * Transcription. Mock returns the fixture transcript verbatim, with no
  * network call and no invented words. Live uses the AssemblyAI Sprites
- * connector through the gateway. UNTESTED LIVE.
+ * connector through the gateway. A voice note carries an audio URL instead
+ * of a transcript: in live mode it is transcribed with AssemblyAI, in mock
+ * mode it is refused rather than guessed, because mock has no transcriber.
  */
 export async function transcribeNote(
   fixture: NoteFixture,
   opts: { liveConnectors: boolean; assemblyaiConnectionId: string },
 ): Promise<{ transcript: string; source: "mock-fixture" | "assemblyai-gateway" | "provided-transcript" }> {
+  if (fixture.audioUrl) {
+    if (!opts.liveConnectors) {
+      throw new Error("audio transcription needs live mode; paste the transcript instead");
+    }
+    if (!opts.assemblyaiConnectionId) {
+      throw new Error("live mode needs ASSEMBLYAI_CONNECTION_ID");
+    }
+    const transcript = await transcribeAudioUrl(fixture.audioUrl, opts.assemblyaiConnectionId);
+    return { transcript, source: "assemblyai-gateway" };
+  }
   if (!opts.liveConnectors) {
     return { transcript: fixture.transcript, source: "mock-fixture" };
   }

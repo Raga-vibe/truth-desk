@@ -1,5 +1,8 @@
+import { createReadStream, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { join } from "node:path";
 import type { Config } from "./config.js";
+import { resolveInside } from "./config.js";
 import { discoverGateway, findConnection } from "./connectors.js";
 import { Library, type Verdict } from "./library.js";
 import { processNote } from "./verdict.js";
@@ -53,6 +56,10 @@ blockquote .src{color:#6E6E73;font-size:13px}
 .morebtn:hover{background:#F5F5F7}
 .hidden{display:none}
 .foot{color:#6E6E73;font-size:13px}
+.recbtn{background:#FFFFFF;color:#0071E3;border:1px solid #0071E3;border-radius:12px;padding:0 16px;min-height:44px;font-size:15px;font-weight:600;cursor:pointer}
+.recbtn.recording{background:#FDECEA;color:#D70015;border-color:#D70015}
+audio{width:100%;margin:8px 0}
+.divider{text-align:center;color:#6E6E73;font-size:13px;margin:16px 0 8px}
 @media (max-width:480px){.wrap{padding:32px 16px 48px}h1{font-size:28px}.card,.vcard{padding:20px}}
 @media (prefers-reduced-motion:reduce){*{transition:none}}
 `;
@@ -123,8 +130,48 @@ ${ev}</div>`;
     : "Live mode: AssemblyAI, Tavily and Pinecone are attached through the Sprites gateway. A claim with no verified evidence gets NO_EVIDENCE, never a favourable guess.";
   const livePill = config.mockMode
     ? `<span class="livepill" style="background:#F5F5F7;color:#6E6E73"><i style="background:#6E6E73"></i>Mock mode</span>`
-    : `<span class="livepill"><i></i>Live · AssemblyAI + Tavily</span>`;
+    : `<span class="livepill"><i></i>Live · AssemblyAI + Tavily + Pinecone</span>`;
   const script = `<script>
+const recBtn=document.getElementById('recBtn'),recStatus=document.getElementById('recStatus'),audioPreview=document.getElementById('audioPreview'),audioFile=document.getElementById('audioFile');
+let mediaRecorder=null,recordedChunks=[],recordedBlob=null;
+if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+  recBtn.addEventListener('click',async()=>{
+    if(mediaRecorder&&mediaRecorder.state==='recording'){mediaRecorder.stop();return;}
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+      recordedChunks=[];
+      mediaRecorder=new MediaRecorder(stream);
+      mediaRecorder.ondataavailable=e=>{if(e.data.size)recordedChunks.push(e.data);};
+      mediaRecorder.onstop=()=>{
+        recordedBlob=new Blob(recordedChunks,{type:mediaRecorder.mimeType||'audio/webm'});
+        audioPreview.src=URL.createObjectURL(recordedBlob);
+        audioPreview.classList.remove('hidden');
+        recStatus.textContent='Recorded, ready to check.';
+        stream.getTracks().forEach(t=>t.stop());
+      };
+      mediaRecorder.start();
+      recBtn.textContent='Stop recording';recBtn.classList.add('recording');recStatus.textContent='Recording...';
+      mediaRecorder.addEventListener('stop',()=>{recBtn.textContent='Record a voice note';recBtn.classList.remove('recording');},{once:true});
+    }catch(e){recStatus.textContent='Microphone blocked. Upload a file instead.';}
+  });
+}else{recBtn.disabled=true;recStatus.textContent='Recording is not supported in this browser. Upload a file instead.';}
+audioFile.addEventListener('change',()=>{if(audioFile.files.length){recordedBlob=null;audioPreview.src=URL.createObjectURL(audioFile.files[0]);audioPreview.classList.remove('hidden');}});
+document.getElementById('noteForm').addEventListener('submit',async(e)=>{
+  const audioUrl=document.getElementById('audioUrl').value.trim();
+  const file=audioFile.files.length?audioFile.files[0]:null;
+  const blob=file||recordedBlob;
+  if(blob||audioUrl){
+    e.preventDefault();
+    const fd=new FormData();
+    if(blob)fd.append('audio',blob,blob.name||'voice.webm');
+    if(audioUrl)fd.append('audioUrl',audioUrl);
+    fd.append('claim',document.getElementById('claim').value);
+    const res=await fetch('/voice',{method:'POST',body:fd});
+    if(res.redirected){window.location=res.url;return;}
+    if(!res.ok){alert('Voice note failed: '+await res.text());return;}
+    window.location='/';
+  }
+});
 const chips=document.querySelectorAll('.chip');
 const cards=[...document.querySelectorAll('.vcard')];
 const moreBtn=document.getElementById('moreBtn');
@@ -142,20 +189,29 @@ function apply(){
 chips.forEach(ch=>ch.addEventListener('click',()=>{chips.forEach(x=>x.classList.remove('active'));ch.classList.add('active');filter=ch.dataset.filter;apply();}));
 if(moreBtn)moreBtn.addEventListener('click',()=>{expanded=!expanded;apply();});
 </script>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2AM Truth Desk</title><style>${CSS}</style></head><body><div class="wrap">
-<p class="eyebrow">2AM Truth Desk</p>
-<h1>Wake up to a verified verdict.</h1>
-<p class="sub">Drop a wild 2am voice note. We check the claim before morning.</p>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Truth Desk</title><style>${CSS}</style></head><body><div class="wrap">
+<p class="eyebrow">Truth Desk</p>
+<h1>Get a verified verdict, any time.</h1>
+<p class="sub">Drop a voice note any time. We check the claim and file a verdict.</p>
 ${livePill}
 <div class="card formcard"><h2>Drop a note</h2>
-<form method="post" action="/note"><label for="transcript">Voice-note transcript</label>
-<textarea id="transcript" name="transcript" rows="3" required placeholder="I swear the Eiffel Tower grows taller in summer..."></textarea>
+<form method="post" action="/note" id="noteForm" enctype="multipart/form-data">
+<label>Voice note</label>
+<p class="small" style="margin-top:0">Record one here, or upload an audio file. In live mode it is transcribed with AssemblyAI, then checked. In mock mode audio is refused, paste the transcript instead.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="recbtn" id="recBtn">Record a voice note</button><span class="small" id="recStatus" style="align-self:center"></span></div>
+<audio id="audioPreview" controls class="hidden"></audio>
+<input type="file" id="audioFile" name="audio" accept="audio/*">
+<label for="audioUrl">Or paste an audio URL</label>
+<input id="audioUrl" name="audioUrl" type="url" placeholder="https://example.com/note.mp3">
+<p class="divider">or paste the transcript</p>
+<label for="transcript">Voice-note transcript</label>
+<textarea id="transcript" name="transcript" rows="3" placeholder="I swear the Eiffel Tower grows taller in summer..."></textarea>
 <label for="claim">Claim to check (must appear in the transcript)</label>
 <input id="claim" name="claim" required placeholder="The Eiffel Tower grows taller in summer">
-<button type="submit">Check it by morning</button></form>
+<button type="submit">Check this claim</button></form>
 <p class="small">${modeNote}</p></div>
 ${failureSection}
-<h2 style="margin:24px 0 12px">Morning verdicts (${verdicts.length})</h2>
+<h2 style="margin:24px 0 12px">Verdicts (${verdicts.length})</h2>
 <div class="chips"><button type="button" class="chip active" data-filter="all">All ${verdicts.length}</button><button type="button" class="chip" data-filter="true">True ${trueCount}</button><button type="button" class="chip" data-filter="false">False ${falseCount}</button><button type="button" class="chip" data-filter="blocked">Blocked ${blockedCount}</button></div>
 ${rows || `<div class="card"><p>No verdicts yet. Run <code>npm run dev</code> to file the 3 fixture notes.</p></div>`}
 ${moreButton}
@@ -163,14 +219,62 @@ ${moreButton}
 </div>${script}</body></html>`;
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
+function readBodyBuffer(req: IncomingMessage, limit = 10 * 1024 * 1024): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    req.on("data", (c: Buffer) => chunks.push(c));
-    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    let size = 0;
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new Error("audio too large, max 10 MB"));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
 }
+
+function readBody(req: IncomingMessage): Promise<string> {
+  return readBodyBuffer(req).then((b) => b.toString("utf8"));
+}
+
+/** Minimal multipart parser: one audio file field plus text fields. No dependency. */
+function parseMultipart(body: Buffer, contentType: string): { fields: Record<string, string>; file?: { filename: string; contentType: string; data: Buffer } } {
+  const boundary = contentType.split("boundary=")[1]?.trim();
+  if (!boundary) throw new Error("multipart form needs a boundary");
+  const fields: Record<string, string> = {};
+  let file: { filename: string; contentType: string; data: Buffer } | undefined;
+  const parts = body.toString("latin1").split(`--${boundary}`);
+  for (const part of parts) {
+    const headerEnd = part.indexOf("\r\n\r\n");
+    if (headerEnd < 0) continue;
+    const headers = part.slice(0, headerEnd);
+    let data = Buffer.from(part.slice(headerEnd + 4), "latin1");
+    if (data.length >= 2 && data[data.length - 2] === 13 && data[data.length - 1] === 10) data = data.subarray(0, data.length - 2);
+    const nameMatch = headers.match(/name="([^"]+)"/);
+    if (!nameMatch) continue;
+    const filenameMatch = headers.match(/filename="([^"]*)"/);
+    if (filenameMatch && filenameMatch[1]) {
+      const typeMatch = headers.match(/Content-Type:\s*([^\r\n]+)/i);
+      file = { filename: filenameMatch[1], contentType: (typeMatch?.[1] ?? "application/octet-stream").trim(), data };
+    } else {
+      fields[nameMatch[1]] = data.toString("utf8").trim();
+    }
+  }
+  return { fields, file };
+}
+
+const AUDIO_TYPES: Record<string, string> = {
+  ".webm": "audio/webm",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".m4a": "audio/mp4",
+  ".ogg": "audio/ogg",
+  ".mp4": "audio/mp4",
+};
 
 export function startServer(lib: Library, config: Config): void {
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
@@ -238,6 +342,75 @@ export function startServer(lib: Library, config: Config): void {
         res.end(JSON.stringify(result));
         return;
       }
+      if (req.method === "GET" && url.pathname.startsWith("/audio/")) {
+        const name = decodeURIComponent(url.pathname.slice("/audio/".length));
+        if (!/^[A-Za-z0-9_-]+\.(webm|mp3|wav|m4a|ogg|mp4)$/.test(name)) {
+          res.writeHead(400, { "content-type": "application/json" });
+          res.end(JSON.stringify({ error: "bad audio name" }));
+          return;
+        }
+        const audioDir = resolveInside(config.dataDir, "audio");
+        const filePath = resolveInside(audioDir, name);
+        if (!existsSync(filePath)) {
+          res.writeHead(404, { "content-type": "application/json" });
+          res.end(JSON.stringify({ error: "not found" }));
+          return;
+        }
+        const ext = name.slice(name.lastIndexOf("."));
+        res.writeHead(200, { "content-type": AUDIO_TYPES[ext] ?? "application/octet-stream" });
+        createReadStream(filePath).pipe(res);
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/voice") {
+        const contentType = req.headers["content-type"] ?? "";
+        let claim = "";
+        let audioUrl = "";
+        let audioName = "";
+        if (contentType.includes("multipart/form-data")) {
+          const body = await readBodyBuffer(req);
+          const parsed = parseMultipart(body, contentType);
+          claim = (parsed.fields.claim ?? "").trim();
+          audioUrl = (parsed.fields.audioUrl ?? "").trim();
+          if (parsed.file && parsed.file.data.length > 0) {
+            const ext = (parsed.file.filename.slice(parsed.file.filename.lastIndexOf(".")) || ".webm").toLowerCase();
+            if (!AUDIO_TYPES[ext]) {
+              res.writeHead(400, { "content-type": "application/json" });
+              res.end(JSON.stringify({ error: "audio must be webm, mp3, wav, m4a, ogg or mp4" }));
+              return;
+            }
+            audioName = `voice-${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
+            const audioDir = resolveInside(config.dataDir, "audio");
+            mkdirSync(audioDir, { recursive: true });
+            writeFileSync(resolveInside(audioDir, audioName), parsed.file.data);
+          }
+        } else {
+          const params = new URLSearchParams(await readBody(req));
+          claim = (params.get("claim") ?? "").trim();
+          audioUrl = (params.get("audioUrl") ?? "").trim();
+        }
+        if (!claim || (!audioName && !audioUrl)) {
+          res.writeHead(400, { "content-type": "application/json" });
+          res.end(JSON.stringify({ error: "a voice note or audio URL, and a claim, are both required" }));
+          return;
+        }
+        if (audioName) {
+          const host = req.headers.host ?? `localhost:${config.port}`;
+          const proto = host.includes("sprites.app") || req.headers["x-forwarded-proto"] === "https" ? "https" : "http";
+          audioUrl = `${proto}://${host}/audio/${audioName}`;
+        }
+        const result = await processNote(lib, config, {
+          id: `web-voice-${Date.now()}`,
+          recordedAt: new Date().toISOString(),
+          transcript: "",
+          claim,
+          expectedVerdict: "NO_EVIDENCE",
+          evidence: [],
+          audioUrl,
+        });
+        res.writeHead(303, { location: "/" });
+        res.end(JSON.stringify(result));
+        return;
+      }
       res.writeHead(404, { "content-type": "application/json" });
       res.end(JSON.stringify({ error: "not found" }));
     } catch (err) {
@@ -246,6 +419,6 @@ export function startServer(lib: Library, config: Config): void {
     }
   });
   server.listen(config.port, () => {
-    console.log(`2AM Truth Desk on http://localhost:${config.port} (mode: ${config.mockMode ? "mock" : "live"})`);
+    console.log(`Truth Desk on http://localhost:${config.port} (mode: ${config.mockMode ? "mock" : "live"})`);
   });
 }

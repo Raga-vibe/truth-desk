@@ -1,16 +1,16 @@
-# 2AM Truth Desk: demo script (3 minutes, LIVE)
+# Truth Desk: demo script (3 minutes, LIVE)
 
 Record the live Sprite at https://truth-desk-b6337.sprites.app, 1280x720, under 3 minutes. Total 180 seconds. Every claim in the narration must match what is on screen. Do not claim Pinecone is live: it is not attached. Do not claim audio upload works: the web form takes transcripts, and AssemblyAI transcription is proven live separately via the gateway sample audio.
 
 ## 0:00-0:15 The problem (15s)
 
-Say: "You record a voice note at 2am, full of confidence. 'The Eiffel Tower grows taller in summer, I swear.' By morning nobody checks it, so the confident version becomes the remembered version."
+Say: "You record a voice note any time, full of confidence. 'The Eiffel Tower grows taller in summer, I swear.' Nobody checks it, so the confident version becomes the remembered version."
 
 On screen: the live status page, header "Live on a Sprite", stats strip.
 
 ## 0:15-0:45 Why existing options fail (30s)
 
-Say: "A notes app just stores the claim. A chatbot will agree with you or invent an answer. Neither one checks anything, and neither one tells you when it could not check. Truth Desk does one thing: drop a voice note, wake up to a verified verdict, and if it cannot verify, it says so."
+Say: "A notes app just stores the claim. A chatbot will agree with you or invent an answer. Neither one checks anything, and neither one tells you when it could not check. Truth Desk does one thing: drop a voice note, get a verified verdict, and if it cannot verify, it says so."
 
 On screen: scroll the live verdicts. Point at the line "A claim with no verified evidence gets NO_EVIDENCE, never a favourable guess."
 

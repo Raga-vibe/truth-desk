@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadConfig, resolveInside } from "../src/config.js";
-import { decideVerdict, liveFactCheck } from "../src/factcheck.js";
+import { classifyStance, decideVerdict, liveFactCheck } from "../src/factcheck.js";
 import { transcribeAudioUrl } from "../src/transcribe.js";
 import { Library, loadFixtures, type NoteFixture } from "../src/library.js";
 import { processNote } from "../src/verdict.js";
@@ -19,6 +19,15 @@ function ok(name: string, cond: boolean, detail = ""): void {
   passed += 1;
   console.log(`ok - ${name}`);
 }
+
+// Stance check: the Nov 28, 2026 fresh live run filed a wrong TRUE for the
+// Great Wall claim because all three quotes contradict it. These must
+// classify as contradicting, and the true Eiffel quote as supporting.
+const greatWallClaim = "The Great Wall of China is visible from the Moon with the naked eye";
+ok("stance: Britannica contradict", !classifyStance("You typically can\u2019t see the Great Wall of China from space. A popular myth, the claim was disproved when astronauts stated that the Great Wall of China was not visible with the naked eye from the Moon", greatWallClaim));
+ok("stance: table contradict", !classifyStance("| Object | Visible from low Earth orbit? | Why | Great Wall of China | No, with the naked eye | Narrow width, low contrast with surrounding terrain |", greatWallClaim));
+ok("stance: NASA contradict", !classifyStance("NASA says the wall certainly isn't visible from the Moon. From low orbit it is very hard to spot.", greatWallClaim));
+ok("stance: Eiffel support", classifyStance("In summer the Eiffel Tower grows by about 15 centimetres as the iron expands in the heat.", "The Eiffel Tower grows taller in summer"));
 
 const originalFetch = globalThis.fetch;
 

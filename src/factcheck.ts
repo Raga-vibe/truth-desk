@@ -63,36 +63,40 @@ export function classifyStance(content: string, claim: string): boolean {
     .replace(/[^a-z0-9 ]/g, " ")
     .split(/\s+/)
     .filter((w) => w.length > 3 && !stop.has(w));
-  const negations = [
-    "not ",
-    "no ",
-    "cannot",
-    "can't",
-    "can not",
-    "isn't",
-    "is not",
-    "wasn't",
-    "never",
-    "myth",
-    "disproved",
-    "false",
-    "does not",
-    "doesn't",
+  // Negations are matched on whole words, not on substrings with a trailing
+  // space, so "no," and "can't" (curly apostrophe, folded by normalize)
+  // count. The Nov 28, 2026 fresh live run filed a wrong TRUE for the Great
+  // Wall claim because the old list missed those and the tie rule let one
+  // supporting sentence beat one contradicting sentence.
+  const negationWords = new Set([
+    "not", "no", "never", "cannot", "can't", "couldn't", "didn't", "doesn't",
+    "don't", "isn't", "wasn't", "won't", "wouldn't", "shouldn't", "myth",
+    "disproved", "false", "impossible", "unable",
+  ]);
+  const negationPhrases = [
+    "did not", "does not", "is not", "was not", "can not", "could not",
+    "not visible", "not see", "cannot see", "can't see", "hard to spot",
+    "hard to see", "not true",
   ];
+  const hasNegation = (sentence: string): boolean => {
+    if (negationPhrases.some((p) => sentence.includes(p))) return true;
+    const words = sentence.replace(/[^a-z0-9' ]/g, " ").split(/\s+/);
+    return words.some((w) => negationWords.has(w));
+  };
   const sentences = content.split(/[.!?\n]+/).map((s) => normalize(s));
   let support = 0;
   let contradict = 0;
   for (const sentence of sentences) {
     if (!keywords.some((k) => sentence.includes(k))) continue;
-    if (negations.some((p) => sentence.includes(p))) contradict += 1;
+    if (hasNegation(sentence)) contradict += 1;
     else support += 1;
   }
   if (support === 0 && contradict === 0) {
     // No keyword sentence found: fall back to the whole snippet.
-    const text = normalize(content);
-    return !negations.some((p) => text.includes(p));
+    return !hasNegation(normalize(content));
   }
-  return contradict === 0 || support > contradict;
+  // A contradiction wins ties: a snippet that says both is not support.
+  return support > contradict;
 }
 
 /** Live Tavily fact-check. Capped at 3 searches per claim, 60s each. */
@@ -111,8 +115,9 @@ export async function liveFactCheck(
   searchesUsed += 1;
   for (const result of results.slice(0, MAX_TAVILY_SEARCHES_PER_CLAIM)) {
     const pageText = await tavilyExtract(connectionId, result.url, timeoutMs);
+    const quote = result.content.slice(0, 280);
     const checked = verifyEvidence(
-      [{ url: result.url, quote: result.content.slice(0, 280), supports: classifyStance(result.content, claim) }],
+      [{ url: result.url, quote, supports: classifyStance(quote, claim) }],
       new Map([[result.url, pageText]]),
     );
     evidence.push(...checked);
