@@ -4,7 +4,7 @@
 
 **One promise only:** drop a voice note, get a verified verdict, any time.
 
-Hacksgiving 2026 entry (Fly.io). Target prize: Weird Uncle Award, $1,000 for the strangest agent. Total pool $5,000. Submissions closed midnight PST Sun Nov 29, 2026, which is Mon Nov 30 09:00 WAT. Winners announced Tue Dec 1 by email. **Submitted Nov 28, 2026 ~20:48 WAT**, confirmation "Your response has been recorded."
+Hacksgiving 2026 entry (Fly.io).
 
 ## The problem
 
